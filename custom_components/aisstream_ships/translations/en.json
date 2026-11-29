@@ -3,24 +3,94 @@
     "step": {
       "user": {
         "title": "Aisstream Ships",
-        "description": "Connect to AISstream.io to track passenger vessels.",
+        "description": "Connect to AISstream.io. You can add tracked vessels and ports later under Configure.",
         "data": {
-          "api_key": "AISstream API Key",
-          "max_ships": "Max ships to track (2–10)",
-          "min_length_m": "Min ship length in metres (0 = all, 150 = cruise only)"
+          "api_key": "AISstream API key",
+          "vessels": "Vessels to track (MMSI numbers, one per line or comma separated)",
+          "area_enabled": "Track all ships in an area (default area: Liverpool / River Mersey)",
+          "max_ships": "Number of area ship slots",
+          "min_length_m": "Minimum ship length for the area (0 = all)"
         }
       }
+    },
+    "error": {
+      "invalid_auth": "AISstream rejected the subscription. Check the API key, and that the account's 3 connections are not all in use.",
+      "cannot_connect": "Could not connect to AISstream.io.",
+      "invalid_mmsi": "Every MMSI must be exactly 9 digits.",
+      "too_many_mmsi": "AISstream allows at most 200 MMSIs per subscription."
+    },
+    "abort": {
+      "already_configured": "This API key is already configured. AISstream allows only 3 connections per account, so use one entry per key and add vessels and ports to it."
     }
   },
   "options": {
     "step": {
       "init": {
-        "title": "Aisstream Ships Options",
+        "title": "Aisstream Ships",
+        "menu_options": {
+          "settings": "Area and general settings",
+          "vessels": "Tracked vessels",
+          "add_port": "Add a port",
+          "remove_port": "Remove ports"
+        }
+      },
+      "settings": {
+        "title": "Area and general settings",
         "data": {
-          "max_ships": "Max ships to track",
-          "min_length_m": "Min ship length (metres)"
+          "area_enabled": "Track all ships in an area",
+          "area_bbox": "Area bounding box: lat1, lon1, lat2, lon2 (separate several boxes with ;)",
+          "max_ships": "Number of area ship slots",
+          "min_length_m": "Minimum ship length for the area (0 = all)",
+          "ship_categories": "Ship types shown in the area (empty = all)",
+          "stale_minutes": "Forget ships not heard from for (minutes)"
+        }
+      },
+      "vessels": {
+        "title": "Tracked vessels",
+        "description": "Enter up to {max} MMSI numbers. Each vessel gets a map tracker and a status sensor. AISstream uses shore-based receivers, so vessels on the open ocean only update when they come within range of a station.",
+        "data": {
+          "vessels": "MMSI numbers (one per line or comma separated)"
+        }
+      },
+      "add_port": {
+        "title": "Add a port",
+        "description": "Vessels inside the port radius count as in port. Moving vessels between the port radius and the approach radius count as inbound or outbound based on their course. Stationary vessels in the approach area count as waiting (e.g. at anchorage).",
+        "data": {
+          "name": "Port name",
+          "latitude": "Latitude",
+          "longitude": "Longitude",
+          "port_radius_km": "Port radius",
+          "approach_radius_km": "Approach radius",
+          "destination_keywords": "Destination keywords (comma separated, e.g. ROTTERDAM, NLRTM)",
+          "ship_categories": "Ship types to count (empty = all)"
+        }
+      },
+      "remove_port": {
+        "title": "Remove ports",
+        "data": {
+          "ports": "Ports to remove"
         }
       }
+    },
+    "error": {
+      "invalid_bbox": "Enter four numbers per box: lat1, lon1, lat2, lon2.",
+      "invalid_mmsi": "Every MMSI must be exactly 9 digits.",
+      "too_many_mmsi": "AISstream allows at most 200 MMSIs per subscription.",
+      "invalid_name": "Enter a port name.",
+      "duplicate_port": "A port with this name already exists.",
+      "approach_too_small": "The approach radius must be larger than the port radius."
+    },
+    "abort": {
+      "too_many_ports": "You can add at most 20 ports."
+    }
+  },
+  "entity": {
+    "sensor": {
+      "vessel_status": { "name": "Status" },
+      "port_in_port": { "name": "In port" },
+      "port_inbound": { "name": "Inbound" },
+      "port_outbound": { "name": "Outbound" },
+      "port_waiting": { "name": "Waiting" }
     }
   }
 }
