@@ -1,4 +1,4 @@
 {
-  "name": "aisstream ships integration",
-  "category": "integration"
+  "name": "Aisstream Ships",
+  "homeassistant": "2024.11.0"
 }
