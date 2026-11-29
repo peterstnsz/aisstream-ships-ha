@@ -143,18 +143,7 @@ class AreaShipSlotSensor(_AreaSlot):
     @property
     def extra_state_attributes(self) -> dict:
         ship = self._ship()
-        if not ship:
-            return {}
-        return {
-            "destination": ship.get("destination") or "Unknown",
-            "status": ship.get("status", -1),
-            "speed_knots": ship.get("speed", 0),
-            "length_m": ship.get("length_m", 0),
-            "mmsi": ship.get("mmsi"),
-            "latitude": ship.get("lat"),
-            "longitude": ship.get("lon"),
-            "last_seen": ship.get("last_seen"),
-        }
+        return ship.as_dict() if ship else {}
 
 
 class AreaShipLineSensor(_AreaSlot):

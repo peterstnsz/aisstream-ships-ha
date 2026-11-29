@@ -50,8 +50,8 @@ class VesselTracker(VesselEntity, TrackerEntity):
                 "terrestrial AIS receiver coverage (e.g. open ocean).",
             }
         attrs = ship.as_dict()
-        attrs.pop("lat", None)
-        attrs.pop("lon", None)
+        attrs.pop("latitude", None)
+        attrs.pop("longitude", None)
         if ship.last_position:
             age = datetime.now(timezone.utc) - ship.last_position
             attrs["position_age_minutes"] = round(age.total_seconds() / 60)

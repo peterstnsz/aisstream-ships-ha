@@ -304,8 +304,8 @@ class Ship:
             "draught_m": self.draught_m,
             "destination": self.destination or None,
             "eta": self.eta,
-            "lat": self.lat,
-            "lon": self.lon,
+            "latitude": self.lat,
+            "longitude": self.lon,
             "last_seen": self.last_seen.isoformat() if self.last_seen else None,
             "last_position": (
                 self.last_position.isoformat() if self.last_position else None
@@ -480,8 +480,8 @@ class PortVessel:
             "destination": s.destination or None,
             "destination_match": self.destination_match,
             "length_m": s.length_m or None,
-            "lat": s.lat,
-            "lon": s.lon,
+            "latitude": s.lat,
+            "longitude": s.lon,
         }
 
 

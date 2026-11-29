@@ -194,6 +194,8 @@ async def test_full_flow(hass: HomeAssistant, server: FakeAisstream) -> None:
     assert ship1.state == "ROYAL IRIS"
     assert ship1.attributes["status"] == "Moored"
     assert ship1.attributes["status_code"] == 5
+    assert ship1.attributes["latitude"] == 53.40  # map-card friendly names
+    assert ship1.attributes["longitude"] == -3.00
     assert hass.states.get(entity_id(hass, f"{entry.entry_id}_line_1")).state == "ROYAL IRIS (Moored > LIVERPOOL)"
     assert hass.states.get(entity_id(hass, f"{entry.entry_id}_count")).state == "1"
 

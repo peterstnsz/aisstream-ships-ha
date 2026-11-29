@@ -5,9 +5,15 @@ from __future__ import annotations
 import asyncio
 import json
 import logging
-import ssl
-from datetime import datetime, timezone
-from homeassistant.core import HomeAssistant
+import random
+from dataclasses import dataclass, field, fields
+from datetime import datetime, timedelta, timezone
+from typing import Any
+
+import aiohttp
+
+from homeassistant.core import HomeAssistant, callback
+from homeassistant.helpers.aiohttp_client import async_get_clientsession
 from homeassistant.helpers.dispatcher import async_dispatcher_send
 from homeassistant.helpers.event import async_track_time_interval
 from homeassistant.helpers.storage import Store
@@ -239,25 +245,70 @@ class AisstreamShipsCoordinator:
         while True:
             confirmed = False
             try:
-                # Build SSL context off the event loop to avoid blocking call
-                # (load_default_certs is a blocking I/O operation)
-                ssl_context = await self.hass.async_add_executor_job(
-                    ssl.create_default_context
-                )
-
-                async with websockets.connect(AISSTREAM_WS, ssl=ssl_context) as ws:
-                    await ws.send(json.dumps({
-                        "APIKey": api_key,
-                        "BoundingBoxes": bbox,
-                        "FilterMessageTypes": ["PositionReport", "ShipStaticData"]
-                    }))
-                    _LOGGER.info("Aisstream Ships: connected to AISstream.io")
-                    async for raw in ws:
-                        self._handle_message(json.loads(raw))
-                        async_dispatcher_send(
-                            self.hass,
-                            f"{SIGNAL_UPDATE}_{self._entry.entry_id}"
-                        )
+                conn.state = "connecting"
+                async with session.ws_connect(
+                    AISSTREAM_WS,
+                    # permessage-deflate: AISstream applies bandwidth limits
+                    # to uncompressed connections.
+                    compress=15,
+                    heartbeat=60,
+                ) as ws:
+                    await asyncio.wait_for(
+                        ws.send_json(conn.subscription(self._api_key)),
+                        SUBSCRIBE_TIMEOUT,
+                    )
+                    conn.state = "subscribed"
+                    conn.connected_since = datetime.now(timezone.utc)
+                    _LOGGER.debug(
+                        "%s stream: subscribed (%d boxes, %d MMSI filters)",
+                        conn.name, len(conn.boxes), len(conn.mmsis),
+                    )
+                    async for wsmsg in ws:
+                        if wsmsg.type not in (aiohttp.WSMsgType.BINARY, aiohttp.WSMsgType.TEXT):
+                            if wsmsg.type == aiohttp.WSMsgType.ERROR:
+                                raise wsmsg.data or ConnectionError("websocket error")
+                            break
+                        try:
+                            msg = json.loads(wsmsg.data)
+                        except ValueError:
+                            _LOGGER.debug("%s stream: non-JSON frame ignored", conn.name)
+                            continue
+                        if not isinstance(msg, dict):
+                            continue
+                        if msg.get("MessageType") == "SubscriptionConfirmation":
+                            confirmed = True
+                            conn.state = "connected"
+                            conn.last_error = None
+                            conn.compression = (msg.get("Message") or {}).get(
+                                "CompressionEnabled"
+                            )
+                            if conn.compression is False:
+                                _LOGGER.warning(
+                                    "%s stream: compression not negotiated; "
+                                    "AISstream may drop messages over the "
+                                    "bandwidth limit", conn.name,
+                                )
+                            _LOGGER.info("AISstream %s stream connected", conn.name)
+                            delay = RECONNECT_MIN_DELAY
+                            continue
+                        if "error" in msg and "MessageType" not in msg:
+                            conn.last_error = str(msg["error"])
+                            _LOGGER.error("AISstream %s stream error: %s", conn.name, msg["error"])
+                            continue
+                        confirmed = True
+                        self._handle(conn, msg)
+                    close_code = ws.close_code
+                if not confirmed:
+                    conn.last_error = (
+                        f"closed before subscription was confirmed (code {close_code}): "
+                        "invalid API key, malformed subscription, or the account's "
+                        "3-connection limit is in use"
+                    )
+                    _LOGGER.error("AISstream %s stream %s", conn.name, conn.last_error)
+                    delay = max(delay, 60)
+                else:
+                    conn.last_error = f"connection closed by server (code {close_code})"
+                    _LOGGER.warning("AISstream %s stream: %s", conn.name, conn.last_error)
             except asyncio.CancelledError:
                 conn.state = "stopped"
                 raise

@@ -115,8 +115,8 @@ destination: LIVERPOOL
 eta: 11-30 14:30 UTC
 length_m: 152
 draught_m: 5.8
-lat: 53.401
-lon: -3.012
+latitude: 53.401
+longitude: -3.012
 last_seen: '2026-11-29T09:15:00+00:00'
 ```
 
