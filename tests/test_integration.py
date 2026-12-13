@@ -13,7 +13,7 @@ from pytest_homeassistant_custom_component.common import MockConfigEntry
 from homeassistant import config_entries
 from homeassistant.core import HomeAssistant
 from homeassistant.data_entry_flow import FlowResultType
-from homeassistant.helpers import entity_registry as er
+from homeassistant.helpers import device_registry as dr, entity_registry as er
 
 from custom_components.aisstream_ships.config_flow import validate_api_key
 from custom_components.aisstream_ships.const import DOMAIN, EVENT_PORT, WORLD_BBOX
@@ -136,7 +136,9 @@ def make_entry(**options) -> MockConfigEntry:
     return MockConfigEntry(domain=DOMAIN, data={"api_key": API_KEY}, options=opts, unique_id="x")
 
 
-async def test_full_flow(hass: HomeAssistant, server: FakeAisstream) -> None:
+async def test_full_flow(
+    hass: HomeAssistant, server: FakeAisstream, caplog: pytest.LogCaptureFixture
+) -> None:
     entry = make_entry()
     entry.add_to_hass(hass)
     assert await hass.config_entries.async_setup(entry.entry_id)
@@ -188,6 +190,12 @@ async def test_full_flow(hass: HomeAssistant, server: FakeAisstream) -> None:
     assert tracker.attributes["destination"] == "RAS TANURA"
     status = hass.states.get(entity_id(hass, f"_vessel_{TRACKED}_status"))
     assert status.state == "Under way using engine"
+    # Device is renamed from the AIS name without deprecated registry calls
+    vessel_device = dr.async_get(hass).async_get(
+        er.async_get(hass).async_get(tracker.entity_id).device_id
+    )
+    assert vessel_device.name == "FLEET ONE"
+    assert "deprecated" not in caplog.text
 
     # Area slots (passenger filter): only the ferry, status decoded (issue #1)
     ship1 = hass.states.get(entity_id(hass, f"{entry.entry_id}_ship_1"))
