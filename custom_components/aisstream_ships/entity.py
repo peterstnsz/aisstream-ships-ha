@@ -63,9 +63,12 @@ class VesselEntity(AisstreamEntity):
         # Rename the device once AIS tells us the ship's name (only while the
         # user has not renamed it themselves).
         ship = self.ship
-        if ship and ship.name:
+        if ship and ship.name and self.device_entry:
+            # Look the device up by its registry id. Home Assistant deprecated
+            # lookups by identifier (async_get_device) in 2026.x, and they stop
+            # working in 2027.8. A lookup by id works on every supported version.
             dev_reg = dr.async_get(self.hass)
-            device = dev_reg.async_get_device(identifiers={(DOMAIN, self._device_id_str)})
+            device = dev_reg.async_get(self.device_entry.id)
             if device and device.name != ship.name and not device.name_by_user:
                 dev_reg.async_update_device(device.id, name=ship.name)
         super()._handle_update()
